@@ -1,0 +1,22 @@
+# Secrets and environment
+.env
+*.env
+!examples/*.example.env
+
+# Docker Agent local state
+*.db
+session.db
+*.debug.log
+
+# Local model / memory databases produced by examples
+memory.db
+memory.db-shm
+memory.db-wal
+memory.lock
+research.db
+*.db-shm
+*.db-wal
+*.lock
+
+# macOS
+.DS_Store

@@ -1,0 +1,55 @@
+# Multi-agent dev/devsecops team, running entirely on a local model.
+#
+# Topology (delegation via sub_agents):
+#
+#   lead ──transfer_task──▶ developer
+#        └─transfer_task──▶ security_reviewer
+#
+# The lead coordinates. It asks the developer to write code, then asks the
+# security_reviewer to check it before presenting a final answer. Each agent
+# has its own role, instruction, and tools. Swapping a model or tightening a
+# reviewer's instruction is a one-line diff you can review in a PR.
+#
+# Run it:
+#   docker agent run examples/02-multi-agent-team.yaml
+#   docker agent run --exec --yolo examples/02-multi-agent-team.yaml "Write a Python function that reads a file whose path comes from user input and returns its text. Get it security-reviewed before you finalize."
+
+agents:
+  lead:
+    model: dmr/ai/qwen3
+    description: Tech lead that coordinates a developer and a security reviewer.
+    instruction: |
+      You are a pragmatic tech lead. For any coding request:
+        1. Delegate the implementation to the `developer`.
+        2. Send the developer's code to the `security_reviewer`.
+        3. If the reviewer finds issues, ask the developer to fix them.
+        4. Present the final, reviewed code and a one-line security summary.
+      Do not write code yourself; coordinate the specialists.
+    sub_agents:
+      - developer
+      - security_reviewer
+    toolsets:
+      - type: think
+
+  developer:
+    model: dmr/ai/qwen3
+    description: Writes clean, working code.
+    instruction: |
+      You are a senior developer. Write correct, minimal code for the task.
+      When asked to fix review findings, apply the fix and explain what changed.
+    toolsets:
+      - type: filesystem
+      - type: shell
+      - type: think
+
+  security_reviewer:
+    model: dmr/ai/qwen3
+    description: Reviews code for security problems (a devsecops gate).
+    instruction: |
+      You are a security reviewer. Inspect code for vulnerabilities such as
+      path traversal, injection, unsafe deserialization, secrets in code, and
+      missing input validation. Report concrete findings with severity and a
+      suggested fix. If the code is safe, say so explicitly.
+    toolsets:
+      - type: filesystem
+      - type: think

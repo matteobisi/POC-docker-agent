@@ -1,0 +1,29 @@
+# Feature showcase: local model + persistent memory + a containerized MCP tool.
+#
+# This example demonstrates three things that would each be real work to wire
+# up by hand:
+#   1. A local model via Docker Model Runner (no API key).
+#   2. A persistent `memory` store the agent can write to across turns.
+#   3. An MCP tool (DuckDuckGo web search) pulled and run as a Docker container
+#      via the `docker:` reference. Docker Desktop runs it isolated; you do not
+#      install or manage the tool server yourself.
+#
+# The MCP tool requires Docker Desktop and network access to pull the image.
+# Run it:
+#   docker agent run examples/03-feature-showcase.yaml
+#   docker agent run --exec --yolo examples/03-feature-showcase.yaml "Search the web for the latest Kubernetes release and remember it."
+
+agents:
+  root:
+    model: dmr/ai/qwen3
+    description: A local research assistant with web search and persistent memory.
+    instruction: |
+      You are a research assistant running locally. Use web search to find
+      current information, store durable findings with the memory tool, and
+      cite what you found. Keep answers concise.
+    toolsets:
+      - type: think
+      - type: memory
+        path: ./memory.db
+      - type: mcp
+        ref: docker:duckduckgo

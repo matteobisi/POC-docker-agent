@@ -1,0 +1,25 @@
+# Single-agent starter: a local coding assistant on Docker Model Runner.
+#
+# No API key required. The model runs locally via Docker Model Runner (DMR),
+# so prompts and code never leave the machine.
+#
+# Run it:
+#   docker agent run examples/01-single-agent.yaml
+#   docker agent run --exec examples/01-single-agent.yaml "List the files here and summarize the project"
+#
+# Override the model if you pulled a different one:
+#   docker agent run --model dmr/ai/qwen3 examples/01-single-agent.yaml
+
+agents:
+  root:
+    model: dmr/ai/qwen3
+    description: A local coding assistant that reads files and runs shell commands.
+    instruction: |
+      You are a pragmatic software engineer working entirely on the user's
+      local machine. Read files before answering questions about them, keep
+      responses concise, and show the commands you would run. When unsure,
+      say so instead of guessing.
+    toolsets:
+      - type: filesystem
+      - type: shell
+      - type: think
