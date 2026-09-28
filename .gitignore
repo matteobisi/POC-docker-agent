@@ -18,5 +18,8 @@ research.db
 *.db-wal
 *.lock
 
+# Evaluation run output (baselines under evals/baseline/ are committed on purpose)
+evals/results/
+
 # macOS
 .DS_Store

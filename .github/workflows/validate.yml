@@ -1,0 +1,80 @@
+name: validate
+
+# The point of this workflow is the repo's central claim: agent definitions are
+# reviewable, declarative artefacts that must stay valid as the schema moves.
+#
+# It runs `docker agent run --dry-run`, which validates the config without
+# executing or contacting a model. Docker Agent ships fast (v1.98.0 -> v1.145.0 in
+# roughly two months), so this is the check most likely to catch a real break.
+#
+# Note: the evaluation suite under evals/ is deliberately NOT run here. Evals
+# execute the agent inside a container and need a reachable model. That requires
+# either a local Docker Model Runner or cloud credentials, neither of which
+# belongs in an unattended public CI run. Run them locally; see README.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate agent definitions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker
+        uses: docker/setup-buildx-action@v3
+
+      # Install the docker-agent CLI plugin so `docker agent` is available.
+      # Pinned to a released version: an unpinned latest would let a breaking
+      # schema change fail this build for reasons unrelated to this repo.
+      - name: Install docker-agent
+        run: |
+          set -euo pipefail
+          AGENT_VERSION="v1.145.0"
+          ARCH="$(uname -m)"
+          case "$ARCH" in
+            x86_64)   BINARY="docker-agent-linux-amd64" ;;
+            aarch64)  BINARY="docker-agent-linux-arm64" ;;
+            *) echo "unsupported arch: $ARCH" >&2; exit 1 ;;
+          esac
+          curl -fsSL -o docker-agent \
+            "https://github.com/docker/docker-agent/releases/download/${AGENT_VERSION}/${BINARY}"
+          chmod +x docker-agent
+          mkdir -p "$HOME/.docker/cli-plugins"
+          mv docker-agent "$HOME/.docker/cli-plugins/docker-agent"
+          docker agent version
+
+      - name: Validate every example config
+        run: |
+          set -uo pipefail
+          status=0
+          for f in examples/*.yaml; do
+            if docker agent run --dry-run "$f" >/dev/null 2>&1; then
+              echo "PASS  $f"
+            else
+              echo "FAIL  $f"
+              docker agent run --dry-run "$f" || true
+              status=1
+            fi
+          done
+          exit "$status"
+
+      - name: Validate eval session files parse as JSON
+        run: |
+          set -euo pipefail
+          count=0
+          for f in evals/*.json; do
+            [ -e "$f" ] || continue
+            python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert 'messages' in d and 'evals' in d, 'missing messages/evals'" "$f"
+            echo "PASS  $f"
+            count=$((count + 1))
+          done
+          echo "validated $count eval session(s)"
