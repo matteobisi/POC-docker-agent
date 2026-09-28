@@ -52,7 +52,17 @@ jobs:
           mv docker-agent "$HOME/.docker/cli-plugins/docker-agent"
           docker agent version
 
+      # `docker agent run --dry-run` validates the config without executing, but it
+      # still probes for a local Docker Model Runner and fails on a GitHub runner,
+      # where none exists ("docker model runner is not available").
+      #
+      # Setting MODEL_RUNNER_HOST makes the provider skip that probe and use the
+      # configured endpoint instead. The value is never contacted, because --dry-run
+      # does not execute. Verified that this still catches real breakage: a dangling
+      # `sub_agents` reference and a type-invalid `toolsets` both exit 1.
       - name: Validate every example config
+        env:
+          MODEL_RUNNER_HOST: http://127.0.0.1:59999
         run: |
           set -uo pipefail
           status=0
